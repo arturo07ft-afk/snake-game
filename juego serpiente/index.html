@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Snake PRO Arcade</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: radial-gradient(circle, #000000, #020617, #000000);
+    color: white;
+}
+
+/* 🎮 MENÚ */
+#menu {
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.menu-box {
+    background: rgba(0,0,0,0.9);
+    padding: 40px;
+    border-radius: 15px;
+    box-shadow: 0 0 30px lime;
+}
+
+.menu-box h1 {
+    font-size: 50px;
+}
+
+button {
+    padding: 15px 30px;
+    font-size: 18px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    background: lime;
+    color: black;
+    transition: 0.3s;
+}
+
+button:hover {
+    background: #00ff99;
+    transform: scale(1.1);
+}
+
+/* 🎮 CONTENEDOR */
+#gameContainer {
+    display: none;
+    height: 100vh;
+    justify-content: center;
+    align-items: center;
+}
+
+/* 🟦 CAJA ARCADE */
+#gameBox {
+    background: black;
+    padding: 20px;
+    border-radius: 20px;
+    border: 3px solid lime;
+    box-shadow: 0 0 25px lime;
+}
+
+/* 📊 HUD */
+#hud {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    color: lime;
+    font-weight: bold;
+}
+
+/* 🎮 CANVAS */
+canvas {
+    background: #050505;
+    border: 2px solid #00ff99;
+}
+
+/* MENSAJES */
+#gameOver, #levelUp {
+    display: none;
+    margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- MENÚ -->
+<div id="menu">
+    <div class="menu-box">
+        <h1>🐍 Snake PRO</h1>
+        <button onclick="startGame()">Jugar</button>
+    </div>
+</div>
+
+<!-- JUEGO -->
+<div id="gameContainer">
+    <div id="gameBox">
+
+        <div id="hud">
+            <span id="nivel">Nivel: 1</span>
+            <span id="puntaje">Puntaje: 0</span>
+            <span id="record">Récord: 0</span>
+        </div>
+
+        <canvas id="game" width="400" height="400"></canvas>
+
+        <div id="gameOver">
+            <h2>💀 Perdiste</h2>
+            <button onclick="restartGame()">Reintentar</button>
+        </div>
+
+        <div id="levelUp">
+            <h2>🎉 Nivel completado</h2>
+            <button onclick="nextLevel()">Siguiente nivel</button>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const size = 20;
+const rows = canvas.width / size;
+
+let snake, direction, food, score;
+let level = 1;
+let maxLevel = 6;
+
+let normalSpeed, fastSpeed, speed;
+let gameInterval;
+let isAccelerating = false;
+
+let paused = false; // ✅ pausa corregida
+
+let highScore = localStorage.getItem("snakeRecord") || 0;
+
+function startGame() {
+    document.getElementById("menu").style.display = "none";
+    document.getElementById("gameContainer").style.display = "flex";
+    initGame();
+}
+
+function startLoop() {
+    clearInterval(gameInterval);
+    gameInterval = setInterval(gameLoop, speed);
+}
+
+function initGame() {
+    snake = [{x:10,y:10}];
+    direction = {x:1,y:0};
+    food = randomFood();
+    score = 0;
+    paused = false;
+
+    normalSpeed = 250 - (level - 1) * 15;
+    fastSpeed = normalSpeed / 2;
+    speed = normalSpeed;
+
+    document.getElementById("gameOver").style.display = "none";
+    document.getElementById("levelUp").style.display = "none";
+
+    updateHUD();
+    startLoop();
+}
+
+function randomFood() {
+    return {
+        x: Math.floor(Math.random()*rows),
+        y: Math.floor(Math.random()*rows)
+    };
+}
+
+document.addEventListener("keydown", e => {
+
+    // ⏸️ PAUSA
+    if (e.code === "Space") {
+        paused = !paused;
+        return;
+    }
+
+    if (e.key.startsWith("Arrow") && !isAccelerating) {
+        speed = fastSpeed;
+        isAccelerating = true;
+        startLoop();
+    }
+
+    if (e.key==="ArrowUp" && direction.y===0) direction={x:0,y:-1};
+    if (e.key==="ArrowDown" && direction.y===0) direction={x:0,y:1};
+    if (e.key==="ArrowLeft" && direction.x===0) direction={x:-1,y:0};
+    if (e.key==="ArrowRight" && direction.x===0) direction={x:1,y:0};
+});
+
+document.addEventListener("keyup", e => {
+    if (e.key.startsWith("Arrow")) {
+        speed = normalSpeed;
+        isAccelerating = false;
+        startLoop();
+    }
+});
+
+function updateHUD() {
+    document.getElementById("nivel").innerText = "Nivel: " + level;
+    document.getElementById("puntaje").innerText = "Puntaje: " + score;
+    document.getElementById("record").innerText = "Récord: " + highScore;
+}
+
+function draw() {
+    ctx.fillStyle = "#050505";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.fillStyle = "red";
+    ctx.fillRect(food.x*size, food.y*size, size, size);
+
+    snake.forEach((p,i)=>{
+        ctx.fillStyle = i===0 ? "#00ff99" : "green";
+        ctx.fillRect(p.x*size, p.y*size, size, size);
+    });
+
+    // ⏸️ TEXTO PAUSA
+    if (paused) {
+        ctx.fillStyle = "white";
+        ctx.font = "40px Arial";
+        ctx.fillText("PAUSA", 130, 220);
+    }
+}
+
+function update() {
+    if (paused) return;
+
+    const head = {
+        x: snake[0].x + direction.x,
+        y: snake[0].y + direction.y
+    };
+
+    if (
+        head.x<0 || head.x>=rows ||
+        head.y<0 || head.y>=rows ||
+        snake.some(p=>p.x===head.x && p.y===head.y)
+    ) {
+        endGame();
+        return;
+    }
+
+    snake.unshift(head);
+
+    if (head.x===food.x && head.y===food.y) {
+        score++;
+
+        if(score>highScore){
+            highScore=score;
+            localStorage.setItem("snakeRecord",highScore);
+        }
+
+        if(score===12 && level<maxLevel){
+            document.getElementById("levelUp").style.display="block";
+            return;
+        }
+
+        food=randomFood();
+    } else {
+        snake.pop();
+    }
+
+    updateHUD();
+}
+
+function gameLoop(){
+    update();
+    draw();
+}
+
+function nextLevel(){
+    level++;
+    initGame();
+}
+
+function endGame(){
+    document.getElementById("gameOver").style.display="block";
+}
+
+function restartGame(){
+    level=1;
+    initGame();
+}
+</script>
+
+</body>
+</html>
